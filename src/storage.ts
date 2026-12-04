@@ -1,7 +1,11 @@
 import { seed } from './seed'
 import type { AppData } from './types'
 
-const KEY = 'gym-app-v1'
+export { exKey } from './key'
+
+// Si cambias el programa en seed.ts y quieres que el móvil lo recargue, sube este número (v3, v4...).
+// Ojo: al subirlo se empieza de cero y se pierde el historial guardado con la clave anterior.
+const KEY = 'gym-app-v2'
 
 export function load(): AppData {
   try {
@@ -14,6 +18,3 @@ export function load(): AppData {
 export function save(d: AppData) {
   localStorage.setItem(KEY, JSON.stringify(d))
 }
-
-// El historial va por nombre de ejercicio, así "Previo" y "Mejor" se mantienen entre semanas
-export const exKey = (name: string) => name.trim().toLowerCase()
