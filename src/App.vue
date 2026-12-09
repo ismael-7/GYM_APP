@@ -6,7 +6,7 @@ import { load, loadWeek, migrate, save, saveWeek } from './storage'
 import type { Day } from './types'
 
 const data = ref(load())
-const weekIdx = ref(loadWeek(data.value.weeks.length - 1))
+const weekIdx = ref(loadWeek(data.value.weeks.length))
 const active = ref<Day | null>(null)
 const week = computed(() => data.value.weeks[weekIdx.value])
 

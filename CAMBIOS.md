@@ -94,3 +94,7 @@ El JSON acepta **dos formatos**:
 - En `finish()`: si con el día completado se terminan todos los días de la semana y hay semana siguiente, avanza `weekIdx` a la siguiente y muestra un aviso "Semana completada: X. Pasas a Y".
 
 - Build OK tras estos cambios (~83.4 kB JS / 3.8 kB CSS). `RUTINA_FORMATO.md` actualizado con el modo "Solo la semana actual" y la preservación de semanas completadas.
+
+## 7. Corrección tras revisión
+
+- **Off-by-one en la semana recordada** (`src/App.vue`): `loadWeek` espera el máximo valor guardable (`weeks.length`, pues se guarda `idx + 1`) y se le pasaba `weeks.length - 1`; al cerrar la app en la última semana no restauraba y volvía a la Semana 1. Corregido: `ref(loadWeek(data.value.weeks.length))`.
