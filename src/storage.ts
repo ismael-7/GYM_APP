@@ -29,3 +29,11 @@ export function load(): AppData {
 export function save(d: AppData) {
   localStorage.setItem(KEY, JSON.stringify(d))
 }
+
+// Última semana que se estaba viendo (clave aparte para no tocar el formato de datos)
+const WEEK_KEY = 'gym-app-week'
+export const loadWeek = (max: number) => {
+  const n = Math.round(Number(localStorage.getItem(WEEK_KEY)))
+  return n >= 1 && n <= max ? n - 1 : 0
+}
+export const saveWeek = (idx: number) => localStorage.setItem(WEEK_KEY, String(idx + 1))

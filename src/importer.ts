@@ -113,10 +113,26 @@ export function checkExercises(data: AppData, p: Program) {
 }
 
 // Reemplaza el programa y conserva el historial. "best" del archivo solo se usa si el ejercicio no tiene historial.
+// Las semanas ya completadas (todos sus días "Hecho") conservan sus marcas por posición de día.
 export function applyProgram(data: AppData, p: Program): AppData {
   const hist = { ...data.hist }
   seedHist(hist, p)
-  const weeks: Week[] = p.schedule
+  const weeks = buildWeeks(data, p)
+  const done: AppData['done'] = {}
+  data.weeks.forEach((oldWeek, w) => {
+    if (!(oldWeek.days.length && oldWeek.days.every(d => data.done[d.id]))) return // solo semanas completadas
+    const nw = weeks[w]
+    if (!nw) return
+    oldWeek.days.forEach((od, i) => {
+      const nd = nw.days[i]
+      if (nd && data.done[od.id]) done[nd.id] = true
+    })
+  })
+  return { weeks, done, hist }
+}
+
+function buildWeeks(data: AppData, p: Program): Week[] {
+  return p.schedule
     ? p.schedule.map((pw, w) => ({
         name: pw.name ?? `Semana ${w + 1}`,
         days: pw.days.map((d, i): Day => ({
@@ -133,7 +149,24 @@ export function applyProgram(data: AppData, p: Program): AppData {
           exercises: d.exercises.map(toExercise)
         }))
       }))
-  return { weeks, done: {}, hist }
+}
+
+// Reemplaza únicamente la semana weekIdx por los días del programa; el resto de semanas,
+// sus marcas "Hecho" y el historial no se tocan.
+export function applyWeek(data: AppData, p: Program, weekIdx: number): AppData | null {
+  const week = data.weeks[weekIdx]
+  if (!week) return null
+  const hist = { ...data.hist }
+  seedHist(hist, p)
+  const done = { ...data.done }
+  for (const d of week.days) delete done[d.id] // la semana cambia: vuelve a "sin hacer"
+  const days = p.days.map((d, i): Day => ({
+    id: `s${weekIdx + 1}d${i + 1}`,
+    name: d.name,
+    exercises: d.exercises.map(toExercise)
+  }))
+  const weeks = data.weeks.map((w, i) => (i === weekIdx ? { ...w, days } : w))
+  return { weeks, done, hist }
 }
 
 // Añade al historial el "best" del archivo solo para ejercicios sin historial propio

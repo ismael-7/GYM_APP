@@ -1,19 +1,33 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Session from './Session.vue'
-import { applyDays, applyProgram, checkExercises, matchDays, parseImport, type Program } from './importer'
-import { load, migrate, save } from './storage'
+import { applyDays, applyProgram, applyWeek, checkExercises, matchDays, parseImport, type Program } from './importer'
+import { load, loadWeek, migrate, save, saveWeek } from './storage'
 import type { Day } from './types'
 
 const data = ref(load())
-const weekIdx = ref(0)
+const weekIdx = ref(loadWeek(data.value.weeks.length - 1))
 const active = ref<Day | null>(null)
 const week = computed(() => data.value.weeks[weekIdx.value])
 
 watch(data, d => save(d), { deep: true })
+watch(weekIdx, i => saveWeek(i))
+
+// Primera semana con días pendientes (la "semana en curso"); si están todas hechas, la última
+const currentWeekIdx = computed(() => {
+  const i = data.value.weeks.findIndex(w => w.days.length && w.days.some(d => !data.value.done[d.id]))
+  return i === -1 ? data.value.weeks.length - 1 : i
+})
 
 function finish() {
-  if (active.value) data.value.done[active.value.id] = true
+  if (!active.value) return
+  data.value.done[active.value.id] = true
+  // Si con este día se completa la semana, se salta a la siguiente
+  const w = week.value
+  if (w.days.length && w.days.every(d => data.value.done[d.id]) && weekIdx.value < data.value.weeks.length - 1) {
+    weekIdx.value++
+    alert(`Semana completada: ${w.name}. Pasas a ${data.value.weeks[weekIdx.value].name}.`)
+  }
   active.value = null
 }
 
@@ -51,14 +65,19 @@ function pasteText() {
   if (text) handleText(text)
 }
 
-function applyImport(onlyMatching = false) {
-  if (!pending.value) return
-  if (onlyMatching) {
-    const next = applyDays(data.value, pending.value.program)
+function applyImport(mode: 'week' | 'days' | 'full') {
+  const p = pending.value?.program
+  if (!p) return
+  if (mode === 'week') {
+    const next = applyWeek(data.value, p, weekIdx.value)
+    if (!next) return
+    data.value = next
+  } else if (mode === 'days') {
+    const next = applyDays(data.value, p)
     if (!next) return // sin coincidencias: no debería poder pasar (el botón no se muestra)
     data.value = next
   } else {
-    data.value = applyProgram(data.value, pending.value.program)
+    data.value = applyProgram(data.value, p)
     weekIdx.value = 0
   }
   pending.value = null
@@ -87,6 +106,9 @@ const nWeeks = computed(() => {
       <h1>{{ week.name }}</h1>
       <button class="round" :disabled="weekIdx === data.weeks.length - 1" @click="weekIdx++">›</button>
     </header>
+    <button v-if="weekIdx !== currentWeekIdx" class="jump" @click="weekIdx = currentWeekIdx">
+      ↓ Ir a la semana en curso: {{ data.weeks[currentWeekIdx].name }}
+    </button>
     <article v-for="d in week.days" :key="d.id" class="card">
       <div>
         <span class="tag">Fuerza</span>
@@ -107,8 +129,9 @@ const nWeeks = computed(() => {
       <h2>Importar rutina</h2>
       <p class="meta">
         El historial se conserva. Elige cómo aplicarla:
-        <b>Reemplazar solo los días coincidentes</b> mantiene el resto del programa y sus semanas;
-        <b>Aplicar programa completo</b> sustituye las {{ nWeeks }} semanas y los días vuelven a "sin hacer".
+        <b>Solo la {{ week.name }}</b> reemplaza únicamente esa semana;
+        <b>Reemplazar solo los días coincidentes</b> mantiene el resto del programa;
+        <b>Aplicar programa completo</b> sustituye las {{ nWeeks }} semanas (las semanas ya completadas conservan sus marcas ✓).
       </p>
       <section v-for="(d, di) in pending.report" :key="d.day">
         <h3>
@@ -124,12 +147,13 @@ const nWeeks = computed(() => {
       </section>
       <div class="sheet-actions">
         <button class="cancel" @click="pending = null">Cancelar</button>
+        <button class="secondary" @click="applyImport('week')">Solo la {{ week.name }}</button>
         <button
           v-if="nMatch"
           class="secondary"
-          @click="applyImport(true)"
+          @click="applyImport('days')"
         >{{ singleMatchName ? `Reemplazar solo «${singleMatchName}»` : `Reemplazar solo ${nMatch} días` }}</button>
-        <button class="primary" @click="applyImport()">Programa completo</button>
+        <button class="primary" @click="applyImport('full')">Programa completo</button>
       </div>
     </div>
   </div>

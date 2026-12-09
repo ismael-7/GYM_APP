@@ -2,7 +2,8 @@
 
 Es lo que se carga desde la app con **Importar rutina (archivo)** o **Pegar rutina**. Conserva el historial (Previo y Mejor). Al importar, la app deja elegir:
 
-- **Programa completo**: reemplaza todas las semanas y todos los días vuelven a "sin hacer".
+- **Solo la semana actual**: reemplaza únicamente la semana que estás viendo por los días del JSON; el resto de semanas, sus marcas "Hecho" y el historial no se tocan. Ideal para semanas cortas o distintas (p. ej. una semana con 3 días).
+- **Programa completo**: reemplaza todas las semanas. Las semanas ya completadas (todos sus días "Hecho") conservan sus marcas por posición de día; el resto de días vuelven a "sin hacer".
 - **Reemplazar solo los días coincidentes** (aparece si algún `days[].name` coincide con un día existente): sustituye únicamente esos días, en todas las semanas, y el resto del programa y sus marcas "Hecho" se mantienen. El día reemplazado vuelve a "sin hacer".
 
 ```json
