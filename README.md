@@ -23,9 +23,20 @@ Al subir a `main`, el workflow `.github/workflows/android.yml` compila el APK. E
 
 Desde Android Studio: Build → Build APK(s), o Run con el móvil conectado por USB.
 
-## Editar el programa
+## Cambiar la rutina
 
-Los días y ejercicios están en `src/seed.ts`. Los datos ya guardados en el móvil no se sobrescriben: para aplicar cambios del programa en una instalación existente, haz copia de seguridad, borra los datos de la app y restaura solo si quieres conservar el historial.
+Dentro de la app, abajo en la pantalla principal: **Importar rutina (archivo)** o **Pegar rutina**. Carga un JSON con tus días y ejercicios (formato y prompt para Claude o Gemini en `RUTINA_FORMATO.md`). El programa se reemplaza y el historial se conserva: Previo y Mejor se enlazan por nombre de ejercicio.
+
+La rutina inicial está en `src/seed.ts`. El móvil solo carga ese programa la primera vez; para forzar una recarga completa (borrando el historial) sube el número de `KEY` en `src/storage.ts`.
+
+## Actualizar sin perder datos
+
+Cada compilación en GitHub genera una clave de firma nueva, y Android no deja instalar encima de una app firmada con otra clave. Para evitarlo, genera una clave fija una vez y guárdala como secreto `DEBUG_KEYSTORE_B64` (Settings → Secrets and variables → Actions):
+
+    keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+    base64 -w0 debug.keystore
+
+(En Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("debug.keystore"))`.) No subas el archivo `debug.keystore` al repo.
 
 ## Datos
 
