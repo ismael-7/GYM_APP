@@ -42,6 +42,8 @@ const pending = ref<{
   report: ReturnType<typeof checkExercises>
   matches: boolean[]
 } | null>(null)
+const pasteOpen = ref(false)
+const pasteArea = ref<HTMLTextAreaElement | null>(null)
 
 function handleText(text: string) {
   const res = parseImport(text)
@@ -61,7 +63,17 @@ async function onFile(ev: Event) {
 }
 
 function pasteText() {
-  const text = prompt('Pega aquí la rutina (JSON)')
+  pasteOpen.value = true
+  // Al abrir, intenta leer el portapapeles y pega directamente
+  navigator.clipboard?.readText()
+    .then(t => { if (t && !pasteArea.value?.value) pasteArea.value!.value = t })
+    .catch(() => { /* sin permiso: se pega a mano */ })
+}
+
+function pasteOk() {
+  const text = pasteArea.value?.value.trim()
+  pasteOpen.value = false
+  if (pasteArea.value) pasteArea.value.value = ''
   if (text) handleText(text)
 }
 
@@ -124,6 +136,24 @@ const nWeeks = computed(() => {
     </footer>
     <input ref="fileInput" type="file" accept=".json,application/json,text/plain" hidden @change="onFile" />
   </main>
+  <div v-if="pasteOpen" class="modal">
+    <div class="sheet">
+      <h2>Pegar rutina</h2>
+      <p class="meta">Pega aquí el JSON de la rutina (formato en <i>RUTINA_FORMATO.md</i>).</p>
+      <textarea
+        ref="pasteArea"
+        class="paste"
+        rows="10"
+        placeholder='{"days": [ ... ]}'
+        @keydown.meta.enter="pasteOk"
+        @keydown.ctrl.enter="pasteOk"
+      ></textarea>
+      <div class="sheet-actions">
+        <button class="cancel" @click="pasteOpen = false">Cancelar</button>
+        <button class="primary" @click="pasteOk">Continuar</button>
+      </div>
+    </div>
+  </div>
   <div v-if="pending" class="modal">
     <div class="sheet">
       <h2>Importar rutina</h2>

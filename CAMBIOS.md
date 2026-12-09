@@ -98,3 +98,8 @@ El JSON acepta **dos formatos**:
 ## 7. Corrección tras revisión
 
 - **Off-by-one en la semana recordada** (`src/App.vue`): `loadWeek` espera el máximo valor guardable (`weeks.length`, pues se guarda `idx + 1`) y se le pasaba `weeks.length - 1`; al cerrar la app en la última semana no restauraba y volvía a la Semana 1. Corregido: `ref(loadWeek(data.value.weeks.length))`.
+
+## 8. "Pegar rutina" con JSON grandes
+
+- **Problema**: se usaba `prompt()` del navegador, que con textos largos (rutinas de 3 días con muchos ejercicios) no permite desplazar el texto ni confirmar.
+- **Solución** (`src/App.vue`, `src/style.css`): modal propio con `textarea` grande (`.paste`, monoespaciada, `min-height: 40vh`, redimensionable). Al abrirlo intenta leer el portapapeles automáticamente (`navigator.clipboard.readText`, con fallback silencioso si no hay permiso). "Continuar" valida y abre la vista previa; Ctrl/Cmd+Enter también confirma. El textarea se limpia al cerrar.

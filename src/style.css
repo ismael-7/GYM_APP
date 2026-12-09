@@ -45,5 +45,6 @@ button:disabled { opacity: .35; }
 .imp-row small { flex-basis: 100%; color: var(--mute); }
 .chip { padding: 2px 9px; border-radius: 99px; background: var(--line); color: var(--mute); font-size: .75rem; white-space: nowrap; }
 .chip.hist, .chip.file { background: var(--accent); color: var(--base); }
+.paste { width: 100%; margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: .85rem/1.4 ui-monospace, monospace; resize: vertical; min-height: 40vh; }
 .sheet-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 18px; }
 .secondary { padding: 14px 18px; border-radius: 99px; background: var(--accent); color: var(--base); font-size: .95rem; font-weight: 600; }
