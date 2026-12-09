@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Session from './Session.vue'
-import { applyProgram, checkExercises, parseImport, type Program } from './importer'
+import { applyDays, applyProgram, checkExercises, matchDays, parseImport, type Program } from './importer'
 import { load, migrate, save } from './storage'
 import type { Day } from './types'
 
@@ -23,7 +23,11 @@ async function backup() {
 }
 
 const fileInput = ref<HTMLInputElement | null>(null)
-const pending = ref<{ program: Program; report: ReturnType<typeof checkExercises> } | null>(null)
+const pending = ref<{
+  program: Program
+  report: ReturnType<typeof checkExercises>
+  matches: boolean[]
+} | null>(null)
 
 function handleText(text: string) {
   const res = parseImport(text)
@@ -32,7 +36,7 @@ function handleText(text: string) {
     if (confirm('Es una copia de seguridad completa: reemplaza el programa y el historial actuales. ¿Continuar?')) data.value = migrate(res.data)
     return
   }
-  pending.value = { program: res.program, report: checkExercises(data.value, res.program) }
+  pending.value = { program: res.program, report: checkExercises(data.value, res.program), matches: matchDays(data.value, res.program) }
 }
 
 async function onFile(ev: Event) {
@@ -47,14 +51,32 @@ function pasteText() {
   if (text) handleText(text)
 }
 
-function applyImport() {
+function applyImport(onlyMatching = false) {
   if (!pending.value) return
-  data.value = applyProgram(data.value, pending.value.program)
-  weekIdx.value = 0
+  if (onlyMatching) {
+    const next = applyDays(data.value, pending.value.program)
+    if (!next) return // sin coincidencias: no debería poder pasar (el botón no se muestra)
+    data.value = next
+  } else {
+    data.value = applyProgram(data.value, pending.value.program)
+    weekIdx.value = 0
+  }
   pending.value = null
 }
 
 const label = { hist: 'Con historial', file: 'Historial del archivo', new: 'Nuevo' }
+
+// Días del archivo que coinciden con días existentes
+const nMatch = computed(() => pending.value?.matches.filter(Boolean).length ?? 0)
+const singleMatchName = computed(() => {
+  const p = pending.value
+  if (!p || nMatch.value !== 1) return null
+  return p.program.days[p.matches.indexOf(true)]?.name ?? null
+})
+const nWeeks = computed(() => {
+  const p = pending.value?.program
+  return p?.schedule?.length ?? p?.weeks ?? data.value.weeks.length
+})
 </script>
 
 <template>
@@ -84,11 +106,16 @@ const label = { hist: 'Con historial', file: 'Historial del archivo', new: 'Nuev
     <div class="sheet">
       <h2>Importar rutina</h2>
       <p class="meta">
-        Se reemplaza el programa actual ({{ pending.program.weeks ?? data.weeks.length }} semanas) y los días vuelven a "sin hacer".
-        El historial se conserva.
+        El historial se conserva. Elige cómo aplicarla:
+        <b>Reemplazar solo los días coincidentes</b> mantiene el resto del programa y sus semanas;
+        <b>Aplicar programa completo</b> sustituye las {{ nWeeks }} semanas y los días vuelven a "sin hacer".
       </p>
-      <section v-for="d in pending.report" :key="d.day">
-        <h3>{{ d.day }}</h3>
+      <section v-for="(d, di) in pending.report" :key="d.day">
+        <h3>
+          {{ d.day }}
+          <span v-if="pending.matches[di]" class="chip hist">día existente</span>
+          <span v-else class="chip">día nuevo</span>
+        </h3>
         <div v-for="it in d.items" :key="it.name" class="imp-row">
           <span>{{ it.name }}</span>
           <span class="chip" :class="it.status">{{ label[it.status] }}</span>
@@ -97,7 +124,12 @@ const label = { hist: 'Con historial', file: 'Historial del archivo', new: 'Nuev
       </section>
       <div class="sheet-actions">
         <button class="cancel" @click="pending = null">Cancelar</button>
-        <button class="primary" @click="applyImport">Aplicar</button>
+        <button
+          v-if="nMatch"
+          class="secondary"
+          @click="applyImport(true)"
+        >{{ singleMatchName ? `Reemplazar solo «${singleMatchName}»` : `Reemplazar solo ${nMatch} días` }}</button>
+        <button class="primary" @click="applyImport()">Programa completo</button>
       </div>
     </div>
   </div>

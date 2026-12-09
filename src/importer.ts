@@ -1,9 +1,10 @@
 import { exKey } from './key'
-import type { AppData, Day, Exercise, SetLog } from './types'
+import type { AppData, Day, Exercise, SetLog, Week } from './types'
 
 export interface ProgExercise { name: string; sets: number; reps: string; rest: number; best?: (SetLog | null)[] }
 export interface ProgDay { name: string; exercises: ProgExercise[] }
-export interface Program { weeks?: number; days: ProgDay[] }
+export interface ProgWeek { name?: string; days: ProgDay[] }
+export interface Program { weeks?: number; days: ProgDay[]; schedule?: ProgWeek[] }
 
 export type Parsed =
   | { kind: 'program'; program: Program }
@@ -14,21 +15,44 @@ const fail = (message: string): Parsed => ({ kind: 'error', message })
 const toSet = (s: any): SetLog | null =>
   s && Number.isFinite(Number(s.reps)) && Number.isFinite(Number(s.weight)) ? { reps: Number(s.reps), weight: Number(s.weight) } : null
 
-// Acepta una rutina ({ weeks?, days }) o una copia de seguridad completa ({ weeks: [...], done, hist })
+// Acepta una rutina ({ weeks?, days }, o { weeks: [{ days }] } con días por semana)
+// o una copia de seguridad completa ({ weeks: [...], done, hist })
 export function parseImport(text: string): Parsed {
   let raw: any
   try { raw = JSON.parse(text) } catch { return fail('El texto no es un JSON válido.') }
   if (Array.isArray(raw?.weeks) && raw.hist && typeof raw.hist === 'object') return { kind: 'backup', data: raw as AppData }
-  if (!Array.isArray(raw?.days) || !raw.days.length) return fail('Falta la lista "days" con los días de la rutina.')
 
+  try {
+    // Formato por semanas: cada semana puede tener días distintos
+    if (Array.isArray(raw?.weeks)) {
+      const schedule: ProgWeek[] = raw.weeks.map((wk: any, i: number) => {
+        if (!Array.isArray(wk?.days)) throw new Error(`La semana ${i + 1} necesita una lista "days" (puede estar vacía).`)
+        return { name: wk.name ? String(wk.name).trim() : undefined, days: parseDays(wk.days, i + 1) }
+      })
+      if (!schedule.length) throw new Error('La lista "weeks" no puede estar vacía.')
+      return { kind: 'program', program: { weeks: schedule.length, schedule, days: uniqueDays(schedule) } }
+    }
+
+    // Formato plano: los mismos días se repiten en todas las semanas
+    if (!Array.isArray(raw?.days) || !raw.days.length) return fail('Falta la lista "days" con los días de la rutina.')
+    const days = parseDays(raw.days)
+    const w = Math.round(Number(raw.weeks))
+    return { kind: 'program', program: { weeks: w >= 1 ? Math.min(w, 52) : undefined, days } }
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : 'Error al leer la rutina.')
+  }
+}
+
+function parseDays(arr: any[], weekNum?: number): ProgDay[] {
+  const at = (msg: string) => (weekNum ? `Semana ${weekNum}: ${msg}` : msg)
   const days: ProgDay[] = []
-  for (const [i, d] of raw.days.entries()) {
+  for (const [i, d] of arr.entries()) {
     const name = String(d?.name ?? '').trim()
-    if (!name || !Array.isArray(d.exercises) || !d.exercises.length) return fail(`El día ${i + 1} necesita "name" y una lista "exercises".`)
+    if (!name || !Array.isArray(d.exercises) || !d.exercises.length) throw new Error(at(`El día ${i + 1} necesita "name" y una lista "exercises".`))
     const exercises: ProgExercise[] = []
     for (const [j, e] of d.exercises.entries()) {
       const en = String(e?.name ?? '').trim()
-      if (!en) return fail(`El ejercicio ${j + 1} del día "${name}" no tiene nombre.`)
+      if (!en) throw new Error(at(`El ejercicio ${j + 1} del día "${name}" no tiene nombre.`))
       exercises.push({
         name: en,
         sets: Math.max(1, Math.round(Number(e.sets)) || 3),
@@ -39,8 +63,22 @@ export function parseImport(text: string): Parsed {
     }
     days.push({ name, exercises })
   }
-  const w = Math.round(Number(raw.weeks))
-  return { kind: 'program', program: { weeks: w >= 1 ? Math.min(w, 52) : undefined, days } }
+  return days
+}
+
+// Días únicos de un programa por semanas (por nombre), para la vista previa y el enlazado de historial
+function uniqueDays(schedule: ProgWeek[]): ProgDay[] {
+  const seen = new Set<string>()
+  const out: ProgDay[] = []
+  for (const wk of schedule) {
+    for (const d of wk.days) {
+      const k = dayKey(d.name)
+      if (seen.has(k)) continue
+      seen.add(k)
+      out.push(d)
+    }
+  }
+  return out
 }
 
 export interface Check { name: string; status: 'hist' | 'file' | 'new'; similar?: string }
@@ -77,6 +115,29 @@ export function checkExercises(data: AppData, p: Program) {
 // Reemplaza el programa y conserva el historial. "best" del archivo solo se usa si el ejercicio no tiene historial.
 export function applyProgram(data: AppData, p: Program): AppData {
   const hist = { ...data.hist }
+  seedHist(hist, p)
+  const weeks: Week[] = p.schedule
+    ? p.schedule.map((pw, w) => ({
+        name: pw.name ?? `Semana ${w + 1}`,
+        days: pw.days.map((d, i): Day => ({
+          id: `s${w + 1}d${i + 1}`,
+          name: d.name,
+          exercises: d.exercises.map(toExercise)
+        }))
+      }))
+    : Array.from({ length: p.weeks ?? data.weeks.length }, (_, w) => ({
+        name: `Semana ${w + 1}`,
+        days: p.days.map((d, i): Day => ({
+          id: `s${w + 1}d${i + 1}`,
+          name: d.name,
+          exercises: d.exercises.map(toExercise)
+        }))
+      }))
+  return { weeks, done: {}, hist }
+}
+
+// Añade al historial el "best" del archivo solo para ejercicios sin historial propio
+function seedHist(hist: AppData['hist'], p: Program) {
   for (const d of p.days) {
     for (const e of d.exercises) {
       const k = exKey(e.name)
@@ -86,17 +147,34 @@ export function applyProgram(data: AppData, p: Program): AppData {
       }
     }
   }
-  const n = p.weeks ?? data.weeks.length
-  return {
-    weeks: Array.from({ length: n }, (_, w) => ({
-      name: `Semana ${w + 1}`,
-      days: p.days.map((d, i): Day => ({
-        id: `s${w + 1}d${i + 1}`,
-        name: d.name,
-        exercises: d.exercises.map((e): Exercise => ({ name: e.name, sets: e.sets, reps: e.reps, rest: e.rest }))
-      }))
-    })),
-    done: {},
-    hist
-  }
+}
+
+const toExercise = (e: ProgExercise): Exercise => ({ name: e.name, sets: e.sets, reps: e.reps, rest: e.rest })
+const dayKey = (name: string) => name.toLowerCase().replace(/\s+/g, ' ').trim()
+
+// Qué días del programa coinciden (por nombre) con días que ya existen
+export function matchDays(data: AppData, p: Program): boolean[] {
+  const existing = new Set(data.weeks.flatMap(w => w.days.map(d => dayKey(d.name))))
+  return p.days.map(d => existing.has(dayKey(d.name)))
+}
+
+// Reemplaza solo los días cuyo nombre coincide con un día existente, en todas las semanas,
+// y conserva el resto del programa (semanas, otros días y sus marcas "Hecho").
+// Devuelve null si ningún día del programa coincide.
+export function applyDays(data: AppData, p: Program): AppData | null {
+  const matches = matchDays(data, p)
+  if (!matches.some(Boolean)) return null
+  const hist = { ...data.hist }
+  seedHist(hist, p)
+  const done = { ...data.done }
+  const weeks = data.weeks.map(week => ({
+    ...week,
+    days: week.days.map((d): Day => {
+      const src = p.days.find((pd, i) => matches[i] && dayKey(pd.name) === dayKey(d.name))
+      if (!src) return d
+      delete done[d.id] // el día cambia: vuelve a "sin hacer"
+      return { ...d, name: src.name, exercises: src.exercises.map(toExercise) }
+    })
+  }))
+  return { weeks, done, hist }
 }

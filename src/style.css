@@ -24,7 +24,7 @@ button:disabled { opacity: .35; }
 .row:nth-child(odd) { background: #eef2f4; }
 .row.ok { background: #e1f6ec; }
 .row.head { background: none; color: var(--mute); font-size: .78rem; }
-.n { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--base); color: #fff; font-size: .85rem; }
+.n { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 50%; background: var(--base); color: #fff; font-size: .85rem; }
 .s { color: var(--mute); font-size: .8rem; text-align: center; }
 .row input { width: 100%; padding: 8px 4px; text-align: center; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
 .chk { width: 36px; height: 36px; border-radius: 10px; border: 2px solid var(--line); background: #fff; color: var(--base); font-weight: 700; }
@@ -44,4 +44,5 @@ button:disabled { opacity: .35; }
 .imp-row small { flex-basis: 100%; color: var(--mute); }
 .chip { padding: 2px 9px; border-radius: 99px; background: var(--line); color: var(--mute); font-size: .75rem; white-space: nowrap; }
 .chip.hist, .chip.file { background: var(--accent); color: var(--base); }
-.sheet-actions { display: flex; justify-content: space-between; align-items: center; padding-top: 18px; }
+.sheet-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 18px; }
+.secondary { padding: 14px 18px; border-radius: 99px; background: var(--accent); color: var(--base); font-size: .95rem; font-weight: 600; }

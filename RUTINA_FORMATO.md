@@ -1,6 +1,9 @@
 # Formato de rutina (JSON)
 
-Es lo que se carga desde la app con **Importar rutina (archivo)** o **Pegar rutina**. Reemplaza el programa y conserva el historial (Previo y Mejor).
+Es lo que se carga desde la app con **Importar rutina (archivo)** o **Pegar rutina**. Conserva el historial (Previo y Mejor). Al importar, la app deja elegir:
+
+- **Programa completo**: reemplaza todas las semanas y todos los días vuelven a "sin hacer".
+- **Reemplazar solo los días coincidentes** (aparece si algún `days[].name` coincide con un día existente): sustituye únicamente esos días, en todas las semanas, y el resto del programa y sus marcas "Hecho" se mantienen. El día reemplazado vuelve a "sin hacer".
 
 ```json
 {
@@ -24,7 +27,25 @@ Es lo que se carga desde la app con **Importar rutina (archivo)** o **Pegar ruti
 ```
 
 - `weeks` (opcional): número de semanas. Si falta, se mantiene el número actual.
-- `days[].name`: nombre del día tal como quieres verlo.
+- **Días distintos por semana** (opcional): en vez de `weeks` + `days`, puedes pasar `weeks` como lista de semanas, cada una con sus propios `days` (y `name` opcional). Así una semana puede tener 3 días y la siguiente 4, o una semana de descargo sin días.
+
+```json
+{
+  "weeks": [
+    {
+      "name": "Semana 1 (3 días)",
+      "days": [
+        { "name": "Día 1: Pierna", "exercises": [{ "name": "Peso muerto rumano", "sets": 3, "reps": "6-10", "rest": 60 }] },
+        { "name": "Día 2: Torso", "exercises": [{ "name": "Press inclinado barra", "sets": 3, "reps": "4-6", "rest": 90 }] },
+        { "name": "Día 3: Pierna", "exercises": [{ "name": "Peso muerto convencional", "sets": 3, "reps": "5-8", "rest": 60 }] }
+      ]
+    },
+    { "days": [] }
+  ]
+}
+```
+
+- `days[].name`: nombre del día tal como quieres verlo. Para usar "Reemplazar solo los días coincidentes" tiene que coincidir con el nombre de un día existente (sin distinguir mayúsculas ni espacios extra). Si usas nombres genéricos como "Día 1", "Día 2"... no dependes del día de la semana y puedes cambiar el orden o la cantidad de días cada semana sin líos.
 - `exercises[]`: `name` es obligatorio. `sets` (por defecto 3), `reps` como texto con el rango objetivo (por defecto "8-12") y `rest` en segundos (por defecto 60).
 - `best` (opcional): marca máxima por serie, `{ "reps", "weight" }`, con `null` para las series sin dato. Solo se usa si la app **no tiene historial** de ese ejercicio; nunca pisa el que ya existe.
 
@@ -39,8 +60,12 @@ Copia esto, pega debajo tu rutina y pide el JSON:
 ```text
 Convierte mi rutina de gimnasio a un JSON con exactamente este formato, y responde SOLO con el JSON, sin explicaciones ni bloques de texto extra.
 
-Formato:
-{"weeks": número opcional, "days": [{"name": "Lunes: Pierna I", "exercises": [{"name": "...", "sets": 3, "reps": "6-10", "rest": 60}]}]}
+Formato (opción A, mismos días todas las semanas):
+{"weeks": número opcional de semanas, "days": [{"name": "Día 1: Pierna", "exercises": [{"name": "...", "sets": 3, "reps": "6-10", "rest": 60}]}]}
+
+Formato (opción B, días distintos por semana):
+{"weeks": [{"name": "Semana 1", "days": [{"name": "Día 1: Pierna", "exercises": [{"name": "...", "sets": 3, "reps": "6-10", "rest": 60}]}]}, {"days": []}]}
+(usa la opción B si alguna semana tiene distinto número de días; "days": [] es una semana sin entrenar)
 
 Reglas:
 - "reps" es siempre texto con el rango objetivo (por ejemplo "6-10"); "rest" son segundos.
