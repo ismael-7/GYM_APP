@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import Nutrition from './Nutrition.vue'
 import Session from './Session.vue'
 import { applyDays, applyProgram, applyWeek, checkExercises, matchDays, parseImport, type Program } from './importer'
 import { load, loadWeek, migrate, save, saveWeek } from './storage'
@@ -8,6 +9,7 @@ import type { Day } from './types'
 const data = ref(load())
 const weekIdx = ref(loadWeek(data.value.weeks.length))
 const active = ref<Day | null>(null)
+const tab = ref<'entreno' | 'nutricion'>('entreno')
 const week = computed(() => data.value.weeks[weekIdx.value])
 
 watch(data, d => save(d), { deep: true })
@@ -112,6 +114,7 @@ const nWeeks = computed(() => {
 
 <template>
   <Session v-if="active" :day="active" :data="data" @cancel="active = null" @finish="finish" />
+  <Nutrition v-else-if="tab === 'nutricion'" />
   <main v-else>
     <header class="top">
       <button class="round" :disabled="weekIdx === 0" @click="weekIdx--">‹</button>
@@ -136,6 +139,10 @@ const nWeeks = computed(() => {
     </footer>
     <input ref="fileInput" type="file" accept=".json,application/json,text/plain" hidden @change="onFile" />
   </main>
+  <nav v-if="!active" class="tabs">
+    <button :class="{ on: tab === 'entreno' }" @click="tab = 'entreno'">Entreno</button>
+    <button :class="{ on: tab === 'nutricion' }" @click="tab = 'nutricion'">Nutrición</button>
+  </nav>
   <div v-if="pasteOpen" class="modal">
     <div class="sheet">
       <h2>Pegar rutina</h2>

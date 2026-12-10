@@ -103,3 +103,15 @@ El JSON acepta **dos formatos**:
 
 - **Problema**: se usaba `prompt()` del navegador, que con textos largos (rutinas de 3 días con muchos ejercicios) no permite desplazar el texto ni confirmar.
 - **Solución** (`src/App.vue`, `src/style.css`): modal propio con `textarea` grande (`.paste`, monoespaciada, `min-height: 40vh`, redimensionable). Al abrirlo intenta leer el portapapeles automáticamente (`navigator.clipboard.readText`, con fallback silencioso si no hay permiso). "Continuar" valida y abre la vista previa; Ctrl/Cmd+Enter también confirma. El textarea se limpia al cerrar.
+
+## 9. Pestaña Nutrición (integrada desde gym-app-nutricion.zip)
+
+- **Origen**: zip generado por Claude (`gym-app-nutricion.zip`). Verificado antes de integrar: su `App.vue` estaba construido sobre la versión actual (incluía el fix de `loadWeek`, el modal de pegado y `applyWeek`), y su `style.css` era el actual + estilos añadidos al final. Sin cambios en `storage.ts`, `types.ts`, `importer.ts` ni `Session.vue`.
+- **Archivos añadidos/actualizados**:
+  - `src/App.vue`: pestañas Entreno/Nutrición (`tab` ref, `<nav class="tabs">`, `Nutrition v-else-if`), `main { padding-bottom: 72px }` para no tapar con la barra.
+  - `src/style.css`: estilos nuevos al final (`.tabs`, `.seg`, `.generate`, `.dcard`, `.dhead`, `.mini`, `.dtot`, `.meal`).
+  - `src/Nutrition.vue` (nuevo): pestaña de nutrición. Elige Opción 1/2 por semana natural (lunes a sábado, domingo libre), genera menú de 6 días, regeneración por día (botón ↻), navegación por semanas con ‹ ›. Guarda sus datos en `localStorage` con clave propia `gym-app-diet-v1` (independiente de `gym-app-v3`).
+  - `src/diet/data.ts` (nuevo): alimentos con macros por 100 g (`foods`) y los dos planes (`plans`) con comidas, componentes y opciones. `salmon` con límite de 2 veces/semana.
+  - `src/diet/generate.ts` (nuevo): generador — reparte los macros del día entre comidas según el peso de la comida de ejemplo (`mealTargets`), elige opciones evitando repeticiones (`buildDay`), ajusta gramos por descenso de coordenadas dentro de 0.6–1.6× (`solveDay`), y `regenDay` regenera un día evitando lo del día anterior. Aviso visual si un día se desvía >5% de las kcal del plan.
+- **Pendiente que planteó Claude**: platos propios asignables a una opción (con JSON), lista de la compra, sustituir un alimento por equivalente, editar alimentos desde la app, y aclarar si la Opción 2 es 1.800 o 1.900 kcal (sus macros suman ~1.900; la Opción 1 suma ~1.599).
+- Build OK tras integrar (~92.8 kB JS / 5.3 kB CSS).
