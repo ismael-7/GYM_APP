@@ -1,15 +1,19 @@
-import { foods, type Opt, type Plan } from './data'
+import { foodOf, type Opt, type Plan } from './data'
 
 export interface Item { id: string; g: number }
-export interface MealOut { name: string; items: Item[] }
-export interface DayOut { meals: MealOut[]; ids: string[] } // ids = alimentos principales elegidos (para la variedad)
+export interface CompOut { items: Item[]; opts: string[] } // opts = ids intercambiables del componente
+export interface MealOut { name: string; comps: CompOut[] }
+export interface DayOut { meals: MealOut[]; ids: string[] } // ids = principales elegidos (para la variedad)
 
 export const DAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 type V = [number, number, number] // proteína, grasa, hidratos
 
 export const macros = (items: Item[]): V => {
   const t: V = [0, 0, 0]
-  for (const { id, g } of items) for (let k = 0; k < 3; k++) t[k] += (foods[id][k + 1] as number) * g / 100
+  for (const { id, g } of items) {
+    const f = foodOf(id)
+    if (f) for (let k = 0; k < 3; k++) t[k] += (f[k + 1] as number) * g / 100
+  }
   return t
 }
 export const kcal = ([p, f, c]: number[]) => Math.round(4 * p + 9 * f + 4 * c)
@@ -30,13 +34,14 @@ function mealTargets(plan: Plan): V[] {
 
 // Ajusta los gramos de los componentes no fijos (descenso por coordenadas): prioriza que el día
 // cuadre con el objetivo y, en menor medida, que cada comida se parezca a su reparto.
-function solveDay(plan: Plan, chosen: Opt[][], targets: V[]): Item[][] {
+// Devuelve gramos sin redondear, por componente (no aplanados).
+function solveDay(plan: Plan, chosen: Opt[][], targets: V[]): number[][][] {
   const day = [plan.p, plan.f, plan.c]
   const base = chosen.map(m => m.map(optMacros))
   const s = chosen.map(m => m.map(() => 1))
   const w = [1.5, 1, 1]
   const sum = (mi?: number) => {
-    const t = [0, 0, 0]
+    const t: V = [0, 0, 0]
     base.forEach((m, i) => (mi === undefined || mi === i) && m.forEach((b, j) => b.forEach((v, k) => (t[k] += v * s[i][j]))))
     return t
   }
@@ -52,11 +57,10 @@ function solveDay(plan: Plan, chosen: Opt[][], targets: V[]): Item[][] {
       if (den > 0) s[mi][ci] = Math.min(1.6, Math.max(0.6, s[mi][ci] - num / den))
     }))
   }
-  return chosen.map((m, mi) => m.flatMap((opt, ci) => opt.map(([id, g]): Item => {
-    const x = g * s[mi][ci]
-    return { id, g: x < 25 ? Math.round(x) : Math.round(x / 5) * 5 }
-  })))
+  return chosen.map((m, mi) => m.map((opt, ci) => opt.map(([, g]) => g * s[mi][ci])))
 }
+
+const roundG = (x: number) => (x < 25 ? Math.round(x) : Math.round(x / 5) * 5)
 
 function buildDay(plan: Plan, targets: V[], used: Record<string, number>, avoid: Set<string>): DayOut {
   const today = new Set<string>()
@@ -66,7 +70,7 @@ function buildDay(plan: Plan, targets: V[], used: Record<string, number>, avoid:
     let best = c.opts[0], bestScore = Infinity
     for (const opt of c.opts) {
       const id = opt[0][0]
-      const max = foods[id][4]
+      const max = foodOf(id)?.[4]
       let score = (used[id] ?? 0) + Math.random() * 0.9
       if (avoid.has(id)) score += 5
       if (today.has(id)) score += 3
@@ -77,8 +81,12 @@ function buildDay(plan: Plan, targets: V[], used: Record<string, number>, avoid:
     today.add(id); ids.push(id); used[id] = (used[id] ?? 0) + 1
     return best
   }))
-  const items = solveDay(plan, chosen, targets)
-  return { meals: plan.meals.map((m, i) => ({ name: m.name, items: items[i] })), ids }
+  const grams = solveDay(plan, chosen, targets)
+  const comps = chosen.map((m, mi) => m.map((opt, ci) => ({
+    items: opt.map(([id], k): Item => ({ id, g: roundG(grams[mi][ci][k]) })),
+    opts: plan.meals[mi].comps[ci].opts.map(o => o[0][0])
+  })))
+  return { meals: plan.meals.map((m, i) => ({ name: m.name, comps: comps[i] })), ids }
 }
 
 export function generateMenu(plan: Plan, days = 6): DayOut[] {
@@ -94,4 +102,18 @@ export function regenDay(plan: Plan, menu: DayOut[], i: number): DayOut {
   const used: Record<string, number> = {}
   menu.forEach((d, j) => j !== i && d.ids.forEach(id => (used[id] = (used[id] ?? 0) + 1)))
   return buildDay(plan, mealTargets(plan), used, new Set([...menu[i].ids, ...(menu[i - 1]?.ids ?? [])]))
+}
+
+// Sustituye los alimentos de un componente por la siguiente opción, manteniendo sus kcal
+export function swapComp(plan: Plan, day: DayOut, mi: number, ci: number) {
+  const comp = day.meals[mi]?.comps[ci]
+  const base = plan.meals[mi]?.comps[ci]
+  if (!comp || !base || base.opts.length < 2) return
+  const cur = comp.items[0]?.id
+  const i = Math.max(0, base.opts.findIndex(o => o[0][0] === cur))
+  const opt = base.opts[(i + 1) % base.opts.length]
+  const f = kcal(macros(comp.items)) / (kcal(optMacros(opt)) || 1)
+  comp.items = opt.map(([id, g]): Item => ({ id, g: roundG(g * f) }))
+  const k = day.ids.indexOf(cur ?? '')
+  if (k >= 0) day.ids[k] = opt[0][0]
 }

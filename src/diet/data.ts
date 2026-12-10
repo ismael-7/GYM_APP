@@ -35,6 +35,18 @@ export const foods: Record<string, [string, number, number, number, number?]> = 
   ensalada: ['Ensalada variada', 1.2, 0.2, 2.5]
 }
 
+export type Food = [string, number, number, number, number?]
+
+// Alimentos propios (platos sugeridos por el usuario), registrados al arrancar la pestaña.
+// Se guardan en el store de nutrición y aquí solo viven durante la sesión.
+export const userFoods: Record<string, Food> = {}
+export const foodOf = (id: string): Food | undefined => userFoods[id] ?? foods[id]
+
+// Registra un plato propio a partir de su porción: g, kcal y macros de ESA porción
+export function addDishDef(id: string, name: string, g: number, kcal: number, p: number, f: number, c: number, max = 2) {
+  userFoods[id] = [name, +((p * 100) / g).toFixed(1), +((f * 100) / g).toFixed(1), +((c * 100) / g).toFixed(1), max]
+}
+
 export type Opt = [string, number][] // alimentos de una opción con sus gramos de partida
 export interface Comp { opts: Opt[]; fixed?: boolean } // fixed = cantidad fija (no se ajusta a los macros)
 export interface Meal { name: string; comps: Comp[] }

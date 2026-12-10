@@ -115,3 +115,29 @@ El JSON acepta **dos formatos**:
   - `src/diet/generate.ts` (nuevo): generador — reparte los macros del día entre comidas según el peso de la comida de ejemplo (`mealTargets`), elige opciones evitando repeticiones (`buildDay`), ajusta gramos por descenso de coordenadas dentro de 0.6–1.6× (`solveDay`), y `regenDay` regenera un día evitando lo del día anterior. Aviso visual si un día se desvía >5% de las kcal del plan.
 - **Pendiente que planteó Claude**: platos propios asignables a una opción (con JSON), lista de la compra, sustituir un alimento por equivalente, editar alimentos desde la app, y aclarar si la Opción 2 es 1.800 o 1.900 kcal (sus macros suman ~1.900; la Opción 1 suma ~1.599).
 - Build OK tras integrar (~92.8 kB JS / 5.3 kB CSS).
+
+## 10. Sesión robusta + dieta dinámica
+
+### a) Reloj de sesión en tiempo real (`src/Session.vue`)
+- **Problema**: el cronómetro usaba `setInterval(1000)` y Android ralentiza/congela los intervalos en segundo plano → se quedaba atrás respecto al tiempo real de entreno.
+- **Solución**: el tiempo se calcula con `Date.now()` (`start` + `pausedAt`), un intervalo corto solo refresca la pantalla. La pausa congela sumando el desfase al reanudar. El descanso también pasa a ser por marca de tiempo (`restEnd`), congelándose junto con la pausa.
+
+### b) Borrador de sesión (recuperación tras cierre de la app)
+- **Problema**: las series apuntadas vivían solo en memoria; si Android mataba la app al cambiar de aplicación, se perdía todo.
+- **Solución**: cada cambio se autoguarda en `localStorage` (clave `gym-app-session-v1`: día, firma de ejercicios, tiempo de inicio y filas). Al abrir un día, si hay borrador de ese mismo día se restauran filas y tiempo transcurrido real (contabiliza también el tiempo que la app estuvo cerrada). Se limpia al Finalizar o Cancelar. Cancelar con series marcadas pide confirmación.
+
+### c) Menú editable (`src/diet/generate.ts`, `src/diet/data.ts`, `src/Nutrition.vue`)
+- **Nueva estructura de `DayOut`**: cada comida tiene `comps` (componentes) con `items` (alimentos con gramos) y `opts` (ids intercambiables). `solveDay` ya no aplana; `buildDay` redondea. `swapComp(plan, day, mi, ci)` sustituye un componente por la siguiente opción **manteniendo las kcal** (reescala gramos).
+- **`data.ts`**: añadidos `Food`, `userFoods` (alimentos propios en runtime), `foodOf()` (fallback foods→userFoods, usado por `macros` y el límite semanal) y `addDishDef()` (registra un plato desde su porción: g/kcal/macros → valores por 100 g).
+- **UI**: gramos editables por alimento (`v-model.number`, recalcula al vuelo), ✕ para quitar un alimento, botón "⇄ cambiar" en los componentes con alternativas (carne↔pescado, arroz↔pasta↔patata...). Migración automática del formato antiguo de `gym-app-diet-v1` (comidas aplanadas → comps con `opts: []`).
+
+### d) Extras y control de exceso
+- Botón **"+ Extra"** en cada día: presets rápidos (pipas 50 g ≈290 kcal, chocolate, cerveza, pizza, helado, frutos secos) o personalizado (nombre + kcal + P/G/H). Se suman al total del día y al aviso de desvío (>5%).
+- **"Resumen de la semana"**: kcal por día vs objetivo, diferencia, y **pasos estimados para compensar** (~0,04 kcal/paso, ~75 kg) por día y total semanal. Botón "Copiar" al portapapeles.
+
+### e) Platos propios / sugerencias
+- Botón **"🥘 Plato propio / sugerencia"**: formulario (nombre, porción g, kcal, P, G, H). Dos usos:
+  1. **Sustitución manual**: botón 🥘 en cada comida → sustituye toda la comida del día por el plato.
+  2. **En próximas generaciones**: al guardarlo se elige Comida o Cena; el plato se añade como opción del primer componente de esa comida en ambos planes (con máx. 2 veces/semana vía `max`), así el generador puede elegirlo con sus reglas de variedad.
+- Los platos se guardan en el store global de dieta (`dishes`) y se re-registran en `userFoods` al arrancar.
+- Build OK (~106 kB JS / 7.1 kB CSS).

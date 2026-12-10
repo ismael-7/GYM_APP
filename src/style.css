@@ -68,3 +68,28 @@ main { padding-bottom: 72px; }
 .meal { padding: 8px 0; border-top: 1px solid var(--line); }
 .meal small { display: block; color: var(--mute); }
 .meal ul { margin: 4px 0 0; padding-left: 18px; font-size: .9rem; }
+
+/* Edición de menú, extras, platos propios y resumen */
+.mhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.mside { display: flex; align-items: center; gap: 4px; }
+.mside small { color: var(--mute); white-space: nowrap; }
+.icon { background: none; color: var(--mute); padding: 4px 6px; font-size: .95rem; line-height: 1; }
+.comp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 5px 0; border-top: 1px dashed var(--line); font-size: .92rem; }
+.gedit { width: 58px; padding: 5px 4px; text-align: center; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; }
+.iname { flex: 1; min-width: 90px; }
+.swap { color: var(--base); font-weight: 600; }
+.extras { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }
+.exrow { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; font-size: .92rem; }
+.exrow small { color: var(--mute); }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.presets button { padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: .88rem; }
+.presets button:active { border-color: var(--accent); }
+.field { display: flex; flex-direction: column; gap: 3px; margin: 8px 0; font-size: .82rem; color: var(--mute); }
+.field input, .field select { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; color: var(--ink); }
+.frow { display: flex; gap: 8px; } .frow .field { flex: 1; }
+.dishrow { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px; margin: 6px 0; border: 2px solid var(--line); border-radius: 14px; background: #fff; text-align: left; }
+.dishrow small { color: var(--mute); }
+.dishlist { max-height: 30vh; overflow: auto; margin: 10px 0; }
+.sumrow { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: .95rem; }
+.sumrow .warn { color: #b45309; }
+.generate.alt { background: var(--accent); color: var(--base); margin-top: 0; }
